@@ -17,9 +17,10 @@ WORKDIR /app
 RUN curl -fsSL "https://github.com/openclaw/openclaw/archive/${OPENCLAW_VERSION}.tar.gz" \
     | tar xz --strip-components=1 \
     && pnpm install --frozen-lockfile \
-    && pnpm run build:docker \
     && pnpm run ui:install \
     && pnpm run ui:build \
+    && pnpm run canvas:a2ui:bundle \
+    && pnpm run build:docker \
     && pnpm prune --prod
 
 # Create data directory for persistent state
