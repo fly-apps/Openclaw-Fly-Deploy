@@ -9,7 +9,6 @@ primary_region = "iad"
 [env]
   NODE_ENV = "production"
   OPENCLAW_STATE_DIR = "/data"
-  NODE_OPTIONS = "--max-old-space-size=3072"
 
 [http_service]
   internal_port = 3000
@@ -23,5 +22,5 @@ primary_region = "iad"
   destination = "/data"
 
 [[vm]]
-  size = "shared-cpu-2x"
-  memory = "4096mb"
+  size = "performance-1x"
+  memory = "2048mb"
