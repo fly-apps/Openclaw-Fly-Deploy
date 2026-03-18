@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install pnpm
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable && corepack prepare pnpm@10.23.0 --activate
 
 WORKDIR /app
 
@@ -17,7 +17,8 @@ WORKDIR /app
 RUN curl -fsSL "https://github.com/openclaw/openclaw/archive/${OPENCLAW_VERSION}.tar.gz" \
     | tar xz --strip-components=1 \
     && pnpm install --frozen-lockfile \
-    && pnpm run build \
+    && pnpm run build:docker \
+    && pnpm run ui:install \
     && pnpm run ui:build \
     && pnpm prune --prod
 
