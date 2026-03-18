@@ -48,20 +48,78 @@ fly deploy --app my-openclaw
 
 Access your instance at `https://YOUR_APP_NAME.fly.dev/`.
 
-### Connect via SSH to configure
+### Configure your agent via SSH
+
+Once deployed, SSH into your running machine to set up the OpenClaw config file:
 
 ```bash
 fly ssh console -a YOUR_APP_NAME
 ```
 
-Create `/data/openclaw.json` to customize your agent:
+This drops you into a root shell inside the container. From there, create the config file using `cat`:
 
-```json
+```bash
+cat > /data/openclaw.json << 'EOF'
 {
   "agent": {
     "primaryModel": "anthropic/claude-sonnet-4-6"
   }
 }
+EOF
+```
+
+You can verify it was written correctly:
+
+```bash
+cat /data/openclaw.json
+```
+
+Then exit the SSH session and restart the app to pick up the new config:
+
+```bash
+exit
+fly apps restart YOUR_APP_NAME
+```
+
+#### Full config example
+
+For a more complete setup with Discord and a custom system prompt:
+
+```bash
+cat > /data/openclaw.json << 'EOF'
+{
+  "agent": {
+    "primaryModel": "anthropic/claude-sonnet-4-6",
+    "fallbackModels": ["openai/gpt-4o"],
+    "systemPrompt": "You are a helpful assistant."
+  },
+  "channels": {
+    "discord": {
+      "enabled": true,
+      "allowDMs": true
+    }
+  }
+}
+EOF
+```
+
+#### Editing an existing config
+
+The container has no text editor installed. To edit an existing config, you can copy it out, edit locally, then copy it back:
+
+```bash
+# Copy config from the machine to your local directory
+fly ssh sftp get /data/openclaw.json -a YOUR_APP_NAME
+
+# Edit openclaw.json locally with your preferred editor, then upload
+fly ssh sftp shell -a YOUR_APP_NAME
+> put openclaw.json /data/openclaw.json
+```
+
+After any config change, restart the app:
+
+```bash
+fly apps restart YOUR_APP_NAME
 ```
 
 ### Useful commands
