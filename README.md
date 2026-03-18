@@ -63,7 +63,9 @@ cat > /data/openclaw.json << 'EOF'
 {
   "agents": {
     "defaults": {
-      "primaryModel": "anthropic/claude-sonnet-4-6"
+      "model": {
+        "primary": "anthropic/claude-sonnet-4-6"
+      }
     }
   }
 }
@@ -92,9 +94,10 @@ cat > /data/openclaw.json << 'EOF'
 {
   "agents": {
     "defaults": {
-      "primaryModel": "anthropic/claude-sonnet-4-6",
-      "fallbackModels": ["openai/gpt-4o"],
-      "systemPrompt": "You are a helpful assistant."
+      "model": {
+        "primary": "anthropic/claude-sonnet-4-6",
+        "secondary": "openai/gpt-4o"
+      }
     }
   },
   "channels": {

@@ -6,7 +6,9 @@ if [ ! -f /data/openclaw.json ]; then
 {
   "agents": {
     "defaults": {
-      "primaryModel": "anthropic/claude-sonnet-4-6"
+      "model": {
+        "primary": "anthropic/claude-sonnet-4-6"
+      }
     }
   }
 }
