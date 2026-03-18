@@ -15,6 +15,9 @@ ENV NODE_ENV=production
 ENV OPENCLAW_STATE_DIR=/data
 ENV NODE_OPTIONS="--max-old-space-size=1536"
 
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
 EXPOSE 3000
 
-CMD ["node", "/usr/local/lib/node_modules/openclaw/dist/index.js", "gateway", "--allow-unconfigured", "--port", "3000", "--bind", "lan"]
+CMD ["/entrypoint.sh"]
