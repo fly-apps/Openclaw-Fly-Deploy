@@ -26,17 +26,14 @@ APP_NAME="${APP_NAME:-$DEFAULT_APP}"
 read -rp "Region [iad]: " REGION
 REGION="${REGION:-iad}"
 
-# Update fly.toml with chosen app name and region (portable across macOS and Linux)
-FLY_TOML="$(cd "$(dirname "$0")" && pwd)/fly.toml"
-sed_inplace() {
-    if sed --version &>/dev/null 2>&1; then
-        sed -i "$@"
-    else
-        sed -i '' "$@"
-    fi
-}
-sed_inplace "s/^app = .*/app = \"${APP_NAME}\"/" "$FLY_TOML"
-sed_inplace "s/^primary_region = .*/primary_region = \"${REGION}\"/" "$FLY_TOML"
+# Generate fly.toml with chosen app name and region
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+export APP_NAME REGION
+awk -v app="$APP_NAME" -v region="$REGION" '
+    /^app = /        { print "app = \"" app "\""; next }
+    /^primary_region = / { print "primary_region = \"" region "\""; next }
+    { print }
+' "$SCRIPT_DIR/fly.toml" > "$SCRIPT_DIR/fly.toml.tmp" && mv "$SCRIPT_DIR/fly.toml.tmp" "$SCRIPT_DIR/fly.toml"
 
 echo ""
 echo "Creating Fly app: ${APP_NAME} in ${REGION}..."
