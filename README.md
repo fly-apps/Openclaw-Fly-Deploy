@@ -46,17 +46,35 @@ fly deploy --app my-openclaw
 
 ## After Deployment
 
-Access your instance at `https://YOUR_APP_NAME.fly.dev/`.
+The deploy script prints your **gateway URL** (`wss://YOUR_APP_NAME.fly.dev`) and **gateway token**. Save both — you need them to connect.
 
-### Configure your agent via SSH
+### Option 1: Connect your local OpenClaw CLI
 
-Once deployed, SSH into your running machine to set up the OpenClaw config file:
+If you have OpenClaw installed locally (`npm install -g openclaw@latest`), point it at your remote gateway:
+
+```bash
+openclaw config set gateway.mode remote
+openclaw config set gateway.remote.url wss://YOUR_APP_NAME.fly.dev
+openclaw config set gateway.remote.token YOUR_GATEWAY_TOKEN
+```
+
+Verify the connection:
+
+```bash
+openclaw health
+```
+
+Now you can use OpenClaw locally and it runs on your Fly.io machine.
+
+### Option 2: Connect a messaging channel
+
+SSH into the machine and update the config to enable Discord, Telegram, or other channels:
 
 ```bash
 fly ssh console -a YOUR_APP_NAME
 ```
 
-This drops you into a root shell inside the container. From there, create the config file using `cat`:
+This drops you into a root shell. Edit the config:
 
 ```bash
 cat > /data/openclaw.json << 'EOF'
@@ -65,38 +83,6 @@ cat > /data/openclaw.json << 'EOF'
     "defaults": {
       "model": {
         "primary": "anthropic/claude-sonnet-4-6"
-      }
-    }
-  }
-}
-EOF
-```
-
-You can verify it was written correctly:
-
-```bash
-cat /data/openclaw.json
-```
-
-Then exit the SSH session and restart the app to pick up the new config:
-
-```bash
-exit
-fly apps restart YOUR_APP_NAME
-```
-
-#### Full config example
-
-For a more complete setup with Discord and a custom system prompt:
-
-```bash
-cat > /data/openclaw.json << 'EOF'
-{
-  "agents": {
-    "defaults": {
-      "model": {
-        "primary": "anthropic/claude-sonnet-4-6",
-        "secondary": "openai/gpt-4o"
       }
     }
   },
@@ -110,20 +96,34 @@ cat > /data/openclaw.json << 'EOF'
 EOF
 ```
 
-#### Editing an existing config
-
-The container has no text editor installed. To edit an existing config, you can copy it out, edit locally, then copy it back:
+Then exit and restart:
 
 ```bash
-# Copy config from the machine to your local directory
+exit
+fly apps restart YOUR_APP_NAME
+```
+
+Your Discord/Telegram bot token must also be set as a secret (the deploy script prompts for this, or add it later):
+
+```bash
+fly secrets set DISCORD_BOT_TOKEN=your-token -a YOUR_APP_NAME
+fly apps restart YOUR_APP_NAME
+```
+
+### Editing the config
+
+The container has no text editor. To edit an existing config, copy it out, edit locally, then upload:
+
+```bash
+# Download
 fly ssh sftp get /data/openclaw.json -a YOUR_APP_NAME
 
-# Edit openclaw.json locally with your preferred editor, then upload
+# Edit locally, then upload
 fly ssh sftp shell -a YOUR_APP_NAME
 > put openclaw.json /data/openclaw.json
 ```
 
-After any config change, restart the app:
+After any config change:
 
 ```bash
 fly apps restart YOUR_APP_NAME
@@ -135,7 +135,7 @@ fly apps restart YOUR_APP_NAME
 |---------|-------------|
 | `fly logs -a APP` | View live logs |
 | `fly ssh console -a APP` | SSH into the machine |
-| `fly open -a APP` | Open web UI in browser |
+| `fly apps restart APP` | Restart after config changes |
 | `fly scale memory 4096 -a APP` | Increase memory if needed |
 
 ## Configuration
