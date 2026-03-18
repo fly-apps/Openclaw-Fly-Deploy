@@ -4,8 +4,10 @@
 if [ ! -f /data/openclaw.json ]; then
     cat > /data/openclaw.json << 'EOF'
 {
-  "agent": {
-    "primaryModel": "anthropic/claude-sonnet-4-6"
+  "agents": {
+    "defaults": {
+      "primaryModel": "anthropic/claude-sonnet-4-6"
+    }
   }
 }
 EOF

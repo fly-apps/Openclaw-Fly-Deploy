@@ -61,8 +61,10 @@ This drops you into a root shell inside the container. From there, create the co
 ```bash
 cat > /data/openclaw.json << 'EOF'
 {
-  "agent": {
-    "primaryModel": "anthropic/claude-sonnet-4-6"
+  "agents": {
+    "defaults": {
+      "primaryModel": "anthropic/claude-sonnet-4-6"
+    }
   }
 }
 EOF
@@ -88,10 +90,12 @@ For a more complete setup with Discord and a custom system prompt:
 ```bash
 cat > /data/openclaw.json << 'EOF'
 {
-  "agent": {
-    "primaryModel": "anthropic/claude-sonnet-4-6",
-    "fallbackModels": ["openai/gpt-4o"],
-    "systemPrompt": "You are a helpful assistant."
+  "agents": {
+    "defaults": {
+      "primaryModel": "anthropic/claude-sonnet-4-6",
+      "fallbackModels": ["openai/gpt-4o"],
+      "systemPrompt": "You are a helpful assistant."
+    }
   },
   "channels": {
     "discord": {
