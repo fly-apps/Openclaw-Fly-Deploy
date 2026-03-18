@@ -10,6 +10,11 @@ if [ ! -f /data/openclaw.json ]; then
         "primary": "anthropic/claude-sonnet-4-6"
       }
     }
+  },
+  "gateway": {
+    "controlUi": {
+      "dangerouslyAllowHostHeaderOriginFallback": true
+    }
   }
 }
 EOF

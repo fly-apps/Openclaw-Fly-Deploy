@@ -154,7 +154,7 @@ fly apps restart YOUR_APP_NAME
 
 ### VM Sizing
 
-The default configuration uses `shared-cpu-2x` with 2 GB RAM (~$10-15/month). Adjust in `fly.toml` if needed:
+The default configuration uses `shared-cpu-2x` with 4 GB RAM (~$20-25/month). Adjust in `fly.toml` if needed:
 
 ```toml
 [[vm]]
@@ -171,7 +171,7 @@ The default configuration uses `shared-cpu-2x` with 2 GB RAM (~$10-15/month). Ad
 
 ## Cost
 
-With defaults (shared-cpu-2x, 2 GB RAM, 1 GB volume): approximately **$10-15/month**. Fly.io's free allowance may cover part of this.
+With defaults (shared-cpu-2x, 4 GB RAM, 1 GB volume): approximately **$20-25/month**. Fly.io's free allowance may cover part of this.
 
 ## License
 
