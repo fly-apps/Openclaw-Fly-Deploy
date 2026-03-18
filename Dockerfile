@@ -21,7 +21,7 @@ RUN curl -fsSL "https://github.com/openclaw/openclaw/archive/${OPENCLAW_VERSION}
     && pnpm run ui:build \
     && pnpm run canvas:a2ui:bundle \
     && pnpm run build:docker \
-    && pnpm prune --prod
+    && CI=true pnpm prune --prod
 
 # Create data directory for persistent state
 RUN mkdir -p /data
