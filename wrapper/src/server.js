@@ -52,10 +52,14 @@ function resolveGatewayToken() {
 const OPENCLAW_GATEWAY_TOKEN = resolveGatewayToken();
 process.env.OPENCLAW_GATEWAY_TOKEN = OPENCLAW_GATEWAY_TOKEN;
 
-// Internal gateway (we proxy to it).
+// Internal gateway (CLI WebSocket connections).
 const INTERNAL_GATEWAY_PORT = Number.parseInt(process.env.INTERNAL_GATEWAY_PORT ?? "18789", 10);
 const INTERNAL_GATEWAY_HOST = process.env.INTERNAL_GATEWAY_HOST ?? "127.0.0.1";
 const GATEWAY_TARGET = `http://${INTERNAL_GATEWAY_HOST}:${INTERNAL_GATEWAY_PORT}`;
+
+// Browser Control UI server (dashboard + browser-friendly auth).
+const INTERNAL_CONTROL_PORT = Number.parseInt(process.env.INTERNAL_CONTROL_PORT ?? "18791", 10);
+const CONTROL_TARGET = `http://${INTERNAL_GATEWAY_HOST}:${INTERNAL_CONTROL_PORT}`;
 
 // OpenClaw CLI entry point.
 const OPENCLAW_ENTRY = process.env.OPENCLAW_ENTRY?.trim() || "/openclaw/dist/entry.js";
@@ -144,8 +148,7 @@ async function startGateway() {
     "run",
     "--bind", "loopback",
     "--port", String(INTERNAL_GATEWAY_PORT),
-    "--auth", "token",
-    "--token", OPENCLAW_GATEWAY_TOKEN,
+    "--auth", "trusted-proxy",
   ];
 
   gatewayProc = childProcess.spawn(OPENCLAW_NODE, clawArgs(args), {
@@ -1046,6 +1049,7 @@ const proxy = httpProxy.createProxyServer({
   target: GATEWAY_TARGET,
   ws: true,
   xfwd: true,
+  selfHandleResponse: true,
 });
 
 proxy.on("error", (err, _req, res) => {
@@ -1056,23 +1060,65 @@ proxy.on("error", (err, _req, res) => {
   }
 });
 
-// The gateway requires auth on every request. The browser Control UI cannot set
-// Authorization headers on WebSocket upgrades, so we inject the token at the
-// wrapper level for all proxied requests.
+// Inject the gateway token into the Control UI's HTML page so it can
+// authenticate WebSocket connections. The Control UI reads the token from
+// sessionStorage under key "openclaw.control.token.v1:<wsUrl>".
+// We intercept HTML responses and prepend a tiny <script> that writes it.
+proxy.on("proxyRes", (proxyRes, req, res) => {
+  const ct = proxyRes.headers["content-type"] || "";
+  const isHtml = ct.includes("text/html");
 
-// For HTTP: http-proxy fires 'proxyReq' with the outgoing request object
-proxy.on("proxyReq", (proxyReq, _req, _res) => {
-  if (!proxyReq.getHeader("authorization") && OPENCLAW_GATEWAY_TOKEN) {
-    proxyReq.setHeader("authorization", `Bearer ${OPENCLAW_GATEWAY_TOKEN}`);
+  if (!isHtml || !OPENCLAW_GATEWAY_TOKEN) {
+    // Not HTML or no token — pass through unchanged.
+    res.writeHead(proxyRes.statusCode, proxyRes.headers);
+    proxyRes.pipe(res);
+    return;
   }
+
+  // Buffer the HTML so we can inject the token script.
+  const chunks = [];
+  proxyRes.on("data", (chunk) => chunks.push(chunk));
+  proxyRes.on("end", () => {
+    let body = Buffer.concat(chunks).toString("utf8");
+
+    // Generate a nonce so CSP allows our inline script (the gateway sends
+    // "script-src 'self'" which blocks inline scripts without a nonce).
+    const nonce = crypto.randomBytes(16).toString("base64");
+
+    // Build the sessionStorage key the Control UI expects:
+    //   "openclaw.control.token.v1:" + normalized WS URL
+    // The normalized URL is "wss://host" (protocol://host, no trailing slash).
+    const tokenScript = `<script nonce="${nonce}">
+(function(){try{
+  var p=location.protocol==="https:"?"wss:":"ws:";
+  var k="openclaw.control.token.v1:"+p+"//"+location.host;
+  sessionStorage.setItem(k,${JSON.stringify(OPENCLAW_GATEWAY_TOKEN)});
+}catch(e){}})();
+</script>`;
+
+    // Inject right after <head> (before the app's own scripts).
+    body = body.replace(/<head>/i, `<head>${tokenScript}`);
+
+    // Add our nonce to the CSP script-src directive so the browser runs it.
+    const headers = { ...proxyRes.headers };
+    if (headers["content-security-policy"]) {
+      headers["content-security-policy"] = headers["content-security-policy"]
+        .replace(/script-src\s+/i, `script-src 'nonce-${nonce}' `);
+    }
+    headers["content-length"] = Buffer.byteLength(body);
+    delete headers["content-encoding"]; // in case it was gzip
+    res.writeHead(proxyRes.statusCode, headers);
+    res.end(body);
+  });
 });
 
-// For WebSocket: must set on the incoming req.headers before proxy forwards them
-proxy.on("proxyReqWs", (_proxyReq, req) => {
-  if (!req?.headers?.authorization && OPENCLAW_GATEWAY_TOKEN) {
+// Inject Authorization header for HTTP API calls (non-HTML requests like
+// REST endpoints). The gateway validates Bearer tokens on HTTP requests.
+function injectGatewayAuth(req) {
+  if (!req.headers.authorization && OPENCLAW_GATEWAY_TOKEN) {
     req.headers.authorization = `Bearer ${OPENCLAW_GATEWAY_TOKEN}`;
   }
-});
+}
 
 // Catch-all: proxy to gateway (with auto-start)
 app.use(async (req, res) => {
@@ -1089,6 +1135,10 @@ app.use(async (req, res) => {
     `);
   }
 
+  injectGatewayAuth(req);
+  // Ensure we get uncompressed responses from the gateway so we can modify
+  // HTML (inject token script). Fly's edge re-compresses for the browser.
+  delete req.headers["accept-encoding"];
   proxy.web(req, res);
 });
 
@@ -1138,10 +1188,13 @@ async function autoOnboard() {
     return;
   }
 
-  // Write gateway config
-  await runCmd(OPENCLAW_NODE, clawArgs(["config", "set", "gateway.auth.mode", "token"]));
-  await runCmd(OPENCLAW_NODE, clawArgs(["config", "set", "gateway.auth.token", OPENCLAW_GATEWAY_TOKEN]));
-  await runCmd(OPENCLAW_NODE, clawArgs(["config", "set", "gateway.remote.token", OPENCLAW_GATEWAY_TOKEN]));
+  // Write gateway config — use trusted-proxy auth since the gateway only
+  // listens on loopback and all requests come through the wrapper at 127.0.0.1.
+  await runCmd(OPENCLAW_NODE, clawArgs(["config", "set", "gateway.auth.mode", "trusted-proxy"]));
+  await runCmd(
+    OPENCLAW_NODE,
+    clawArgs(["config", "set", "--json", "gateway.auth.trustedProxy", JSON.stringify({ userHeader: "X-Forwarded-For" })]),
+  );
   await runCmd(OPENCLAW_NODE, clawArgs(["config", "set", "gateway.bind", "loopback"]));
   await runCmd(OPENCLAW_NODE, clawArgs(["config", "set", "gateway.port", String(INTERNAL_GATEWAY_PORT)]));
   await runCmd(
@@ -1233,6 +1286,7 @@ server.on("upgrade", async (req, socket, head) => {
     socket.destroy();
     return;
   }
+  injectGatewayAuth(req);
   proxy.ws(req, socket, head);
 });
 
