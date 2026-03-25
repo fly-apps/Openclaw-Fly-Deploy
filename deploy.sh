@@ -121,13 +121,43 @@ else
     SLACK_APP_TOKEN=""
 fi
 
-# --- Patch fly.toml ---
+# --- Generate fly.toml ---
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-awk -v app="$APP_NAME" -v region="$REGION" '
-    /^app = /            { print "app = \"" app "\""; next }
-    /^primary_region = / { print "primary_region = \"" region "\""; next }
-    { print }
-' "$SCRIPT_DIR/fly.toml" > "$SCRIPT_DIR/fly.toml.tmp" && mv "$SCRIPT_DIR/fly.toml.tmp" "$SCRIPT_DIR/fly.toml"
+cat > "$SCRIPT_DIR/fly.toml" <<TOML
+# OpenClaw on Fly.io
+# https://fly.io/docs/reference/configuration/
+
+app = "${APP_NAME}"
+primary_region = "${REGION}"
+
+[build]
+
+[env]
+  NODE_ENV = "production"
+  OPENCLAW_STATE_DIR = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+    method = "GET"
+    path = "/healthz"
+
+[mounts]
+  source = "openclaw_data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "4096mb"
+TOML
 
 # --- Create app + volume ---
 echo ""
