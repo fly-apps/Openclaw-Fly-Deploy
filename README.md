@@ -11,7 +11,7 @@ Deploy [OpenClaw](https://github.com/openclaw/openclaw) to [Fly.io](https://fly.
 ## Deploy
 
 ```bash
-git clone https://github.com/anthropics/openclaw-fly.git
+git clone https://github.com/fly-apps/Openclaw-Fly-Deploy
 cd openclaw-fly
 bash deploy.sh
 ```
